@@ -19,13 +19,13 @@ export function InstagramFeed() {
         <div className="text-center mb-12">
           <Badge className="mb-4 bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900 dark:text-emerald-200 dark:border-emerald-700">Instagram</Badge>
           <h2 className="font-serif text-4xl md:text-5xl font-bold text-emerald-950 dark:text-emerald-50">@dust.motherland</h2>
-          <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 text-emerald-700 dark:text-emerald-300 hover:underline text-sm">
+          <a href="https://www.instagram.com/dustofficial" target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 text-emerald-700 dark:text-emerald-300 hover:underline text-sm">
             <Instagram className="w-4 h-4"/> Follow for daily fruit stories
           </a>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           {POSTS.map((p, i) => (
-            <motion.a key={i} href="https://instagram.com" target="_blank" rel="noopener noreferrer"
+            <motion.a key={i} href="https://www.instagram.com/dustofficial" target="_blank" rel="noopener noreferrer"
               initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }}
               className="group relative aspect-square rounded-2xl overflow-hidden bg-emerald-100">
               <div className="absolute inset-0 bg-cover bg-center group-hover:scale-110 transition-transform duration-500" style={{ backgroundImage: `url(${p.img})` }} />

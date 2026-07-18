@@ -628,9 +628,15 @@ function Footer() {
             <span className="font-serif text-2xl font-bold text-white">DUST<span className="text-emerald-400">™</span></span>
           </Link>
           <p className="mt-4 max-w-sm text-sm">Real Fruit. Real Nutrition. No Preservatives. A ritual crafted from Indian soil for the world to sip.</p>
+          <a href="https://www.dustofficial.com" className="mt-4 inline-block text-emerald-300 hover:text-emerald-200 text-sm font-medium tracking-wide">www.dustofficial.com →</a>
           <div className="mt-6 flex gap-3">
-            {[Instagram, Twitter, Facebook, Youtube].map((I, i) => (
-              <a key={i} href="#" className="w-10 h-10 rounded-full grid place-items-center border border-emerald-800 hover:border-emerald-400 hover:text-emerald-400 transition">
+            {[
+              { I: Instagram, href: 'https://www.instagram.com/dustofficial' },
+              { I: Twitter,   href: 'https://twitter.com/dustofficial' },
+              { I: Facebook,  href: 'https://www.facebook.com/dustofficial' },
+              { I: Youtube,   href: 'https://www.youtube.com/@dustofficial' },
+            ].map(({ I, href }, i) => (
+              <a key={i} href={href} target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full grid place-items-center border border-emerald-800 hover:border-emerald-400 hover:text-emerald-400 transition">
                 <I className="w-4 h-4"/>
               </a>
             ))}
@@ -650,7 +656,7 @@ function Footer() {
         ))}
       </div>
       <div className="container mt-12 pt-6 border-t border-emerald-900 flex flex-col md:flex-row justify-between gap-4 text-xs">
-        <div>© {new Date().getFullYear()} DUST™ · Motherland Foods Pvt. Ltd.</div>
+        <div>© {new Date().getFullYear()} DUST™ · Motherland Foods Pvt. Ltd. · <a href="https://www.dustofficial.com" className="text-emerald-300 hover:text-emerald-200">www.dustofficial.com</a></div>
         <div className="flex gap-6"><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Refunds</a></div>
       </div>
     </footer>
