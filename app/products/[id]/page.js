@@ -1,0 +1,192 @@
+'use client';
+
+import { useEffect, useState, use } from 'react';
+import Link from 'next/link';
+import { motion } from 'framer-motion';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ArrowLeft, ArrowRight, Leaf, ShoppingCart, Minus, Plus, Check, Package, Droplet, Heart, Share2, MessageCircle, Star } from 'lucide-react';
+
+const FAQS = [
+  { q: 'How long does the powder stay fresh?', a: 'Each DUST™ sachet stays fresh for 18 months from manufacturing date when stored in a cool, dry place. No refrigeration needed.' },
+  { q: 'Do I need cold or hot water?', a: 'Both work! Cold water gives the most authentic fruit-drink experience, but you can use warm water for tea premixes and wellness shots.' },
+  { q: 'Is there any added sugar?', a: 'Only a whisper of natural cane sugar to balance the flavour. No artificial sweeteners, no HFCS, no maltodextrin — ever.' },
+  { q: 'Can I take it while travelling abroad?', a: 'Absolutely. Sachets are TSA-friendly and cleared for international travel. Perfect for hostels, treks and business trips.' },
+  { q: 'Is it FSSAI certified?', a: 'Yes. Every batch is manufactured in an FSSAI + ISO 22000 certified facility and tested by independent labs.' },
+];
+
+export default function ProductPage({ params }) {
+  const { id } = use(params);
+  const [product, setProduct] = useState(null);
+  const [qty, setQty] = useState(1);
+  const [related, setRelated] = useState([]);
+
+  useEffect(() => {
+    fetch(`/api/products/${id}`).then(r => r.json()).then(d => setProduct(d.product));
+    fetch(`/api/products`).then(r => r.json()).then(d => setRelated((d.products || []).filter(p => p.id !== id).slice(0, 3)));
+  }, [id]);
+
+  if (!product) return <div className="min-h-screen grid place-items-center bg-white dark:bg-emerald-950"><div className="text-emerald-700 dark:text-emerald-300">Loading…</div></div>;
+
+  const wa = `https://wa.me/919999999999?text=${encodeURIComponent(`Hi! I'd like to order ${qty} x ${product.name} (₹${product.price} each).`)}`;
+
+  return (
+    <main className="min-h-screen bg-white dark:bg-emerald-950">
+      <div className="sticky top-0 z-40 glass border-b border-emerald-100 dark:border-emerald-800">
+        <div className="container flex items-center justify-between h-16">
+          <Link href="/" className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 grid place-items-center shadow-lg shadow-emerald-500/30">
+              <Leaf className="w-5 h-5 text-white" />
+            </div>
+            <span className="font-serif text-2xl font-bold text-emerald-950 dark:text-emerald-50">DUST<span className="text-emerald-600 dark:text-emerald-400">™</span></span>
+          </Link>
+          <Link href="/products"><Button variant="ghost" className="gap-2"><ArrowLeft className="w-4 h-4"/> All products</Button></Link>
+        </div>
+      </div>
+
+      <section className="container py-12 grid lg:grid-cols-2 gap-14">
+        {/* Gallery */}
+        <div className="space-y-4">
+          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className={`relative aspect-square rounded-3xl overflow-hidden bg-gradient-to-br ${product.color} shadow-2xl`}>
+            <div className="absolute inset-0 bg-cover bg-center mix-blend-overlay opacity-60" style={{ backgroundImage: `url(${product.image})` }} />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent"/>
+            <div className="absolute top-6 left-6 flex flex-wrap gap-2">
+              {product.badges.map(b => <Badge key={b} className="bg-white/90 text-emerald-900 hover:bg-white">{b}</Badge>)}
+            </div>
+            {product.bestSeller && <Badge className="absolute top-6 right-6 bg-amber-500 hover:bg-amber-500 text-white">Best Seller</Badge>}
+          </motion.div>
+          <div className="grid grid-cols-4 gap-3">
+            {[product.image, product.image, product.image, product.image].map((img, i) => (
+              <div key={i} className={`aspect-square rounded-xl overflow-hidden bg-gradient-to-br ${product.color} cursor-pointer border-2 ${i === 0 ? 'border-emerald-500' : 'border-transparent'}`}>
+                <div className="w-full h-full bg-cover bg-center mix-blend-overlay opacity-70" style={{ backgroundImage: `url(${img})` }} />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Details */}
+        <div>
+          <div className="flex items-center gap-1 mb-3">
+            {[1,2,3,4,5].map(i => <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400"/>)}
+            <span className="text-sm text-emerald-950/60 dark:text-emerald-300/60 ml-2">4.9 · 1,240 reviews</span>
+          </div>
+          <h1 className="font-serif text-5xl md:text-6xl font-bold text-emerald-950 dark:text-emerald-50">{product.name}</h1>
+          <p className="mt-3 text-lg text-emerald-950/70 dark:text-emerald-300/70">{product.tagline}</p>
+
+          <div className="mt-6 flex items-end gap-3">
+            <div className="font-serif text-5xl font-bold text-emerald-950 dark:text-emerald-50">₹{product.price}</div>
+            <div className="text-lg text-emerald-950/40 dark:text-emerald-300/40 line-through mb-2">₹{product.mrp}</div>
+            <Badge className="bg-emerald-100 text-emerald-800 mb-3">{Math.round((1 - product.price/product.mrp)*100)}% off</Badge>
+          </div>
+
+          <div className="mt-8 flex flex-wrap items-center gap-4">
+            <div className="inline-flex items-center rounded-full border border-emerald-200 dark:border-emerald-800">
+              <button onClick={() => setQty(Math.max(1, qty-1))} className="w-11 h-11 grid place-items-center hover:bg-emerald-50 dark:hover:bg-emerald-900 rounded-l-full"><Minus className="w-4 h-4"/></button>
+              <div className="w-10 text-center font-semibold">{qty}</div>
+              <button onClick={() => setQty(qty+1)} className="w-11 h-11 grid place-items-center hover:bg-emerald-50 dark:hover:bg-emerald-900 rounded-r-full"><Plus className="w-4 h-4"/></button>
+            </div>
+            <Button onClick={() => toast.success(`${qty} × ${product.name} added to cart`)} className="bg-emerald-600 hover:bg-emerald-700 h-11 px-6 gap-2 flex-1 min-w-[180px]"><ShoppingCart className="w-4 h-4"/> Add to Cart</Button>
+            <a href={wa} target="_blank" rel="noopener noreferrer"><Button variant="outline" className="h-11 gap-2 border-emerald-300"><MessageCircle className="w-4 h-4 text-emerald-600"/> WhatsApp</Button></a>
+          </div>
+
+          <div className="mt-8 grid grid-cols-3 gap-2 text-center">
+            {[
+              { icon: Check, l: 'Real Fruit' },
+              { icon: Package, l: 'No Preservatives' },
+              { icon: Droplet, l: 'Instant Mix' },
+            ].map((f, i) => {
+              const I = f.icon;
+              return <div key={i} className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-900/50 border border-emerald-100 dark:border-emerald-800">
+                <I className="w-5 h-5 mx-auto text-emerald-600 dark:text-emerald-400 mb-1"/>
+                <div className="text-xs font-medium text-emerald-950 dark:text-emerald-200">{f.l}</div>
+              </div>;
+            })}
+          </div>
+
+          <Tabs defaultValue="ingredients" className="mt-10">
+            <TabsList className="grid grid-cols-3 w-full">
+              <TabsTrigger value="ingredients">Ingredients</TabsTrigger>
+              <TabsTrigger value="nutrition">Nutrition</TabsTrigger>
+              <TabsTrigger value="prep">Preparation</TabsTrigger>
+            </TabsList>
+            <TabsContent value="ingredients" className="pt-6">
+              <div className="flex flex-wrap gap-2">
+                {product.ingredients.map(i => <div key={i} className="px-4 py-2 rounded-full bg-emerald-50 dark:bg-emerald-900/50 border border-emerald-100 dark:border-emerald-800 text-sm font-medium text-emerald-900 dark:text-emerald-200">{i}</div>)}
+              </div>
+              <p className="mt-4 text-sm text-emerald-950/60 dark:text-emerald-300/60">Clean label. Every ingredient earned its place. Nothing hidden.</p>
+            </TabsContent>
+            <TabsContent value="nutrition" className="pt-6">
+              <div className="rounded-2xl border border-emerald-100 dark:border-emerald-800 overflow-hidden">
+                {Object.entries(product.nutrition).map(([k, v], i) => (
+                  <div key={k} className={`flex justify-between px-5 py-3 ${i % 2 ? 'bg-emerald-50/50 dark:bg-emerald-900/30' : ''}`}>
+                    <span className="capitalize text-emerald-950/70 dark:text-emerald-300/70">{k}</span>
+                    <span className="font-semibold text-emerald-950 dark:text-emerald-50">{typeof v === 'number' ? `${v} kcal` : v}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-emerald-950/50 dark:text-emerald-300/50">Per 10g sachet (250ml serving)</p>
+            </TabsContent>
+            <TabsContent value="prep" className="pt-6">
+              <div className="space-y-4">
+                {[
+                  { n: 1, t: 'Tear open the sachet', d: 'Pour 10g of DUST™ powder into a glass or bottle.' },
+                  { n: 2, t: 'Add 250ml water', d: 'Cold or room temperature. Warm for tea/wellness variants.' },
+                  { n: 3, t: 'Stir for 8 seconds', d: 'Or shake in a bottle. Your fruit drink is ready to sip.' },
+                ].map(s => (
+                  <div key={s.n} className="flex gap-4">
+                    <div className="w-10 h-10 shrink-0 rounded-full bg-emerald-600 text-white grid place-items-center font-bold">{s.n}</div>
+                    <div>
+                      <div className="font-semibold text-emerald-950 dark:text-emerald-50">{s.t}</div>
+                      <div className="text-sm text-emerald-950/70 dark:text-emerald-300/70">{s.d}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </TabsContent>
+          </Tabs>
+
+          <div className="mt-12">
+            <h3 className="font-serif text-2xl font-bold text-emerald-950 dark:text-emerald-50 mb-4">FAQ</h3>
+            <Accordion type="single" collapsible className="rounded-2xl border border-emerald-100 dark:border-emerald-800 overflow-hidden">
+              {FAQS.map((f, i) => (
+                <AccordionItem key={i} value={`q${i}`} className="border-b border-emerald-100 dark:border-emerald-800 last:border-b-0 bg-white dark:bg-emerald-900/30">
+                  <AccordionTrigger className="px-5 hover:no-underline text-left text-emerald-950 dark:text-emerald-100">{f.q}</AccordionTrigger>
+                  <AccordionContent className="px-5 text-emerald-950/70 dark:text-emerald-300/70">{f.a}</AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </div>
+        </div>
+      </section>
+
+      {/* Related */}
+      {related.length > 0 && (
+        <section className="container pb-24">
+          <h3 className="font-serif text-3xl md:text-4xl font-bold text-emerald-950 dark:text-emerald-50 mb-8">You might also love</h3>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {related.map(p => (
+              <Link key={p.id} href={`/products/${p.id}`}>
+                <Card className="overflow-hidden group border-emerald-100 dark:border-emerald-800 hover:-translate-y-1 hover:shadow-2xl hover:shadow-emerald-500/10 transition-all bg-white dark:bg-emerald-900/30">
+                  <div className={`relative aspect-[4/3] bg-gradient-to-br ${p.color} overflow-hidden`}>
+                    <div className="absolute inset-0 bg-cover bg-center mix-blend-overlay opacity-70" style={{ backgroundImage: `url(${p.image})` }} />
+                  </div>
+                  <CardContent className="p-5">
+                    <h4 className="font-serif text-xl font-bold text-emerald-950 dark:text-emerald-50">{p.name}</h4>
+                    <div className="mt-2 flex items-center justify-between">
+                      <div className="font-bold text-emerald-950 dark:text-emerald-50">₹{p.price}</div>
+                      <ArrowRight className="w-4 h-4 text-emerald-600 group-hover:translate-x-1 transition"/>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}

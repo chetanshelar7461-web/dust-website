@@ -8,6 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { ThemeToggle } from '@/components/theme-toggle';
+import { LanguageSwitcher } from '@/components/language-switcher';
+import { InstagramFeed } from '@/components/instagram-feed';
+import { useLang } from '@/components/providers';
 import {
   Leaf, Sparkles, Package, Plane, ShieldCheck, MapPin, ArrowRight, Check, X,
   Play, Instagram, Twitter, Facebook, Youtube, Mail, Phone, Send, Star,
@@ -48,6 +52,7 @@ const TESTIMONIALS = [
 ];
 
 const HERO_IMAGE = 'https://images.pexels.com/photos/12738991/pexels-photo-12738991.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=1200&w=1920';
+const HERO_VIDEO = 'https://assets.mixkit.co/videos/preview/mixkit-strawberry-falling-into-water-1119-large.mp4';
 const FARMER_IMAGE = 'https://images.pexels.com/photos/29039800/pexels-photo-29039800.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=1200&w=1920';
 
 function Nav() {
@@ -80,6 +85,8 @@ function Nav() {
           ))}
         </nav>
         <div className="hidden md:flex items-center gap-2">
+          <LanguageSwitcher/>
+          <ThemeToggle/>
           <Link href="/products"><Button variant="ghost" className="gap-2"><ShoppingBag className="w-4 h-4"/> Shop</Button></Link>
           <a href="#distributor"><Button className="bg-emerald-600 hover:bg-emerald-700 gap-2">Become Distributor <ArrowRight className="w-4 h-4"/></Button></a>
         </div>
@@ -100,16 +107,24 @@ function Nav() {
 }
 
 function Hero() {
+  const { t } = useLang();
   const ref = useRef(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
   const y   = useTransform(scrollYProgress, [0, 1], ['0%', '30%']);
   const opacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
   return (
     <section ref={ref} className="relative min-h-[100svh] hero-gradient overflow-hidden grain pt-24 pb-16">
-      {/* Cinematic background image */}
+      {/* Cinematic background video */}
       <motion.div style={{ y, opacity }} className="absolute inset-0">
-        <div className="absolute inset-0 bg-cover bg-center opacity-40" style={{ backgroundImage: `url(${HERO_IMAGE})` }} />
-        <div className="absolute inset-0 bg-gradient-to-b from-white/40 via-white/30 to-white/90" />
+        <video
+          autoPlay muted loop playsInline
+          poster={HERO_IMAGE}
+          className="absolute inset-0 w-full h-full object-cover opacity-50"
+        >
+          <source src={HERO_VIDEO} type="video/mp4" />
+        </video>
+        <div className="absolute inset-0 bg-cover bg-center opacity-25" style={{ backgroundImage: `url(${HERO_IMAGE})` }} />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/40 via-white/30 to-white/90 dark:from-emerald-950/60 dark:via-emerald-950/50 dark:to-emerald-950/95" />
       </motion.div>
 
       {/* Floating fruit orbs */}
@@ -120,38 +135,38 @@ function Hero() {
       <div className="container relative z-10 grid lg:grid-cols-2 gap-10 items-center min-h-[85svh]">
         <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
           <Badge className="mb-6 bg-emerald-100 text-emerald-800 hover:bg-emerald-100 border-emerald-200 gap-1.5 py-1.5 px-3">
-            <Sparkles className="w-3.5 h-3.5" /> Powder becomes real fruit drink in seconds
+            <Sparkles className="w-3.5 h-3.5" /> {t('hero_badge')}
           </Badge>
-          <h1 className="font-serif text-5xl md:text-7xl lg:text-8xl leading-[0.95] font-bold text-emerald-950">
-            Choice of<br/>
-            <span className="shimmer-text">Motherland</span>.
+          <h1 className="font-serif text-5xl md:text-7xl lg:text-8xl leading-[0.95] font-bold text-emerald-950 dark:text-emerald-50">
+            {t('hero_tag1')}<br/>
+            <span className="shimmer-text">{t('hero_tag2')}</span>.
           </h1>
-          <p className="mt-4 font-serif italic text-xl md:text-2xl text-emerald-800">Real Fruit. Real Nutrition. No Preservatives.</p>
-          <p className="mt-6 text-lg md:text-xl text-emerald-950/70 max-w-xl">
-            DUST™ is a new Indian ritual — cold-processed fruit powder that turns into a full-flavour fruit drink the moment it meets water.
+          <p className="mt-4 font-serif italic text-xl md:text-2xl text-emerald-800 dark:text-emerald-300">{t('hero_sub')}</p>
+          <p className="mt-6 text-lg md:text-xl text-emerald-950/70 dark:text-emerald-100/70 max-w-xl">
+            {t('hero_desc')}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/products">
               <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 h-14 px-8 text-base shadow-xl shadow-emerald-500/30">
-                Shop Now <ArrowRight className="w-5 h-5 ml-1"/>
+                {t('cta_shop')} <ArrowRight className="w-5 h-5 ml-1"/>
               </Button>
             </Link>
             <a href="#distributor">
-              <Button size="lg" variant="outline" className="h-14 px-8 text-base border-emerald-200 hover:bg-emerald-50">
-                Become Distributor
+              <Button size="lg" variant="outline" className="h-14 px-8 text-base border-emerald-200 hover:bg-emerald-50 dark:border-emerald-700 dark:hover:bg-emerald-900">
+                {t('cta_dist')}
               </Button>
             </a>
             <a href="#products">
               <Button size="lg" variant="ghost" className="h-14 px-6 text-base gap-2">
-                <Play className="w-4 h-4"/> Explore Products
+                <Play className="w-4 h-4"/> {t('cta_explore')}
               </Button>
             </a>
           </div>
-          <div className="mt-10 flex items-center gap-6 text-sm text-emerald-950/60">
+          <div className="mt-10 flex items-center gap-6 text-sm text-emerald-950/60 dark:text-emerald-200/60">
             <div className="flex -space-x-2">
               {[0,1,2,3].map(i => <div key={i} className={`w-8 h-8 rounded-full border-2 border-white bg-gradient-to-br ${['from-amber-400 to-orange-500','from-lime-400 to-emerald-500','from-purple-500 to-fuchsia-600','from-cyan-400 to-sky-500'][i]}`} />)}
             </div>
-            <div><span className="font-semibold text-emerald-900">12,000+</span> happy sippers across India</div>
+            <div><span className="font-semibold text-emerald-900 dark:text-emerald-100">12,000+</span> {t('happy')}</div>
           </div>
         </motion.div>
 
@@ -268,6 +283,7 @@ function Categories() {
 }
 
 function BestSellers() {
+  const { t } = useLang();
   const [products, setProducts] = useState([]);
   useEffect(() => {
     fetch('/api/products?bestSeller=true').then(r => r.json()).then(d => setProducts(d.products || []));
@@ -285,7 +301,8 @@ function BestSellers() {
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {products.map((p, i) => (
             <motion.div key={p.id} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }}>
-              <Card className="overflow-hidden group border-emerald-100 hover:border-emerald-300 transition-all hover:-translate-y-2 hover:shadow-2xl hover:shadow-emerald-500/20">
+              <Link href={`/products/${p.id}`}>
+              <Card className="overflow-hidden group border-emerald-100 hover:border-emerald-300 transition-all hover:-translate-y-2 hover:shadow-2xl hover:shadow-emerald-500/20 dark:bg-emerald-900/30 dark:border-emerald-800 cursor-pointer">
                 <div className={`relative aspect-[4/3] bg-gradient-to-br ${p.color} overflow-hidden`}>
                   <div className="absolute inset-0 bg-cover bg-center mix-blend-overlay opacity-70" style={{ backgroundImage: `url(${p.image})` }} />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
@@ -298,17 +315,18 @@ function BestSellers() {
                   </motion.div>
                 </div>
                 <CardContent className="p-6">
-                  <h3 className="font-serif text-2xl font-bold text-emerald-950">{p.name}</h3>
-                  <p className="text-emerald-950/60 text-sm mt-1">{p.tagline}</p>
+                  <h3 className="font-serif text-2xl font-bold text-emerald-950 dark:text-emerald-50">{p.name}</h3>
+                  <p className="text-emerald-950/60 dark:text-emerald-300/60 text-sm mt-1">{p.tagline}</p>
                   <div className="mt-4 flex items-end justify-between">
                     <div>
-                      <div className="text-2xl font-bold text-emerald-950">₹{p.price}</div>
-                      <div className="text-xs text-emerald-950/50 line-through">MRP ₹{p.mrp}</div>
+                      <div className="text-2xl font-bold text-emerald-950 dark:text-emerald-50">₹{p.price}</div>
+                      <div className="text-xs text-emerald-950/50 dark:text-emerald-300/50 line-through">MRP ₹{p.mrp}</div>
                     </div>
-                    <Button className="bg-emerald-600 hover:bg-emerald-700 gap-2">Buy Now <ArrowRight className="w-4 h-4"/></Button>
+                    <span className="inline-flex items-center gap-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white h-9 px-4 text-sm font-medium">{t('buy_now')} <ArrowRight className="w-4 h-4"/></span>
                   </div>
                 </CardContent>
               </Card>
+              </Link>
             </motion.div>
           ))}
         </div>
@@ -654,6 +672,7 @@ function App() {
       <Testimonials/>
       <DistributorCTA/>
       <Investor/>
+      <InstagramFeed/>
       <Newsletter/>
       <Footer/>
     </main>

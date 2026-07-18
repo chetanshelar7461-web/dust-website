@@ -1,5 +1,7 @@
 import './globals.css';
 import { Toaster } from 'sonner';
+import { Providers } from '@/components/providers';
+import { WhatsAppFab } from '@/components/whatsapp-fab';
 
 export const metadata = {
   title: 'DUST™ — Choice of Motherland',
@@ -9,10 +11,13 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
-        {children}
-        <Toaster position="top-center" richColors />
+        <Providers>
+          {children}
+          <WhatsAppFab/>
+          <Toaster position="top-center" richColors />
+        </Providers>
       </body>
     </html>
   );

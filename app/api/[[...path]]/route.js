@@ -13,7 +13,8 @@ const PRODUCTS = [
   { id: 'guava-chilli', name: 'Guava Chilli', category: 'fruit-drinks', tagline: 'Streetside nostalgia, upgraded', price: 219, mrp: 259, image: 'https://images.pexels.com/photos/12738991/pexels-photo-12738991.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940', color: 'from-pink-400 to-rose-500', ingredients: ['Guava Powder', 'Red Chilli', 'Black Salt', 'Lemon'], nutrition: { calories: 38, protein: '0.4g', carbs: '9g', sugar: '7g', fat: '0g' }, badges: ['Bold Flavor', 'Real Fruit'] }
 ];
 
-async function handler(request, { params }) {
+async function handler(request, ctx) {
+  const params = await ctx.params;
   const path = params?.path?.join('/') || '';
   const method = request.method;
 
