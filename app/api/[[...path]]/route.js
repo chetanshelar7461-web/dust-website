@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
 import { getDb } from '@/lib/mongo';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 const PRODUCTS = [
   { id: 'mango-magic', name: 'Mango Magic', category: 'fruit-drinks', tagline: 'Sun-ripened Alphonso in every sip', price: 249, mrp: 299, image: 'https://images.pexels.com/photos/37816783/pexels-photo-37816783.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940', color: 'from-amber-400 to-orange-500', ingredients: ['Alphonso Mango Powder', 'Cane Sugar', 'Sea Salt', 'Natural Acidifier'], nutrition: { calories: 45, protein: '0.5g', carbs: '11g', sugar: '9g', fat: '0g' }, badges: ['Real Fruit', 'No Preservatives'], bestSeller: true },
   { id: 'lemon-zing', name: 'Lemon Zing', category: 'fruit-drinks', tagline: 'Zesty Nagpur lemon, instantly', price: 199, mrp: 249, image: 'https://images.pexels.com/photos/31428126/pexels-photo-31428126.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940', color: 'from-lime-400 to-emerald-500', ingredients: ['Lemon Powder', 'Rock Salt', 'Cane Sugar', 'Mint Extract'], nutrition: { calories: 32, protein: '0.2g', carbs: '8g', sugar: '7g', fat: '0g' }, badges: ['Vitamin C', 'Instant'], bestSeller: true },
@@ -14,9 +17,9 @@ const PRODUCTS = [
 ];
 
 async function handler(request, ctx) {
-  const params = await ctx.params;
-  const path = params?.path?.join('/') || '';
-  const method = request.method;
+  const params = (ctx && ctx.params) ? await ctx.params : {};
+  const path = (params && Array.isArray(params.path)) ? params.path.join('/') : '';
+  const method = (request && request.method) || 'GET';
 
   try {
     // Health check
