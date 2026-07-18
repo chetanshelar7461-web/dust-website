@@ -1,0 +1,98 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 158 20% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 158 20% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 158 20% 10%;
+    --primary: 158 64% 30%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 152 30% 96%;
+    --secondary-foreground: 158 40% 20%;
+    --muted: 152 20% 96%;
+    --muted-foreground: 158 10% 40%;
+    --accent: 152 50% 92%;
+    --accent-foreground: 158 60% 20%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 152 20% 90%;
+    --input: 152 20% 90%;
+    --ring: 158 64% 40%;
+    --radius: 0.75rem;
+  }
+  * { @apply border-border; }
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4, h5, h6 { font-family: 'Playfair Display', Georgia, serif; letter-spacing: -0.02em; }
+}
+
+.font-serif { font-family: 'Playfair Display', Georgia, serif; }
+
+/* Cinematic gradient backgrounds */
+.hero-gradient {
+  background: radial-gradient(ellipse at top left, rgba(16,185,129,0.18), transparent 55%),
+              radial-gradient(ellipse at bottom right, rgba(5,150,105,0.15), transparent 55%),
+              linear-gradient(180deg, #f0fdf4 0%, #ffffff 60%, #ecfdf5 100%);
+}
+
+.glass {
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid rgba(255,255,255,0.6);
+}
+
+.glass-dark {
+  background: rgba(6, 78, 59, 0.6);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(255,255,255,0.15);
+}
+
+/* Marquee */
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee { animation: marquee 30s linear infinite; }
+
+/* Floating fruit orbs */
+@keyframes float-slow { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-24px) rotate(6deg); } }
+@keyframes float-med   { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-18px) rotate(-8deg); } }
+@keyframes float-fast  { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-14px) rotate(10deg); } }
+.float-slow { animation: float-slow 8s ease-in-out infinite; }
+.float-med  { animation: float-med  6s ease-in-out infinite; }
+.float-fast { animation: float-fast 5s ease-in-out infinite; }
+
+/* Shimmer text */
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+.shimmer-text {
+  background: linear-gradient(90deg, #065f46 0%, #10b981 25%, #34d399 50%, #10b981 75%, #065f46 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 4s linear infinite;
+}
+
+/* Grain overlay */
+.grain::after {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9'/></filter><rect width='200' height='200' filter='url(%23n)' opacity='0.35'/></svg>");
+  opacity: 0.06; mix-blend-mode: multiply;
+}
+
+/* Smooth scroll */
+html { scroll-behavior: smooth; }
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #ecfdf5; }
+::-webkit-scrollbar-thumb { background: linear-gradient(#10b981,#065f46); border-radius: 8px; }
