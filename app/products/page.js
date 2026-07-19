@@ -73,7 +73,7 @@ function ProductsInner() {
               <motion.div key={p.id} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
                 <Card className="overflow-hidden group border-emerald-100 hover:border-emerald-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-emerald-500/20 transition-all">
                   <div className={`relative aspect-[4/3] bg-gradient-to-br ${p.color} overflow-hidden`}>
-                    <div className="absolute inset-0 bg-cover bg-center mix-blend-overlay opacity-70" style={{ backgroundImage: `url(${p.image})` }} />
+                    <div className="absolute inset-0 bg-cover bg-center mix-blend-overlay opacity-70" style={{ backgroundImage: `url(${p.images?.[0]?.url || p.image})` }} />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
                     <div className="absolute top-4 left-4 flex flex-wrap gap-1.5">
                       {p.badges.map(b => <Badge key={b} className="bg-white/90 text-emerald-900 hover:bg-white text-[10px]">{b}</Badge>)}

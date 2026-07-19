@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { getDb } from '@/lib/mongo';
 import { signToken, sessionCookie, clearCookie, getSessionFromRequest } from '@/lib/auth';
 import { ensureProductsSeeded, SEED_PRODUCTS } from '@/lib/products-seed';
+import { normalizeProduct } from '@/lib/product-helpers';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -13,35 +14,63 @@ function requireAdmin(request) {
   return null;
 }
 
+/* Trims images down to a hard cap so DB payload stays sane. */
+function sanitizeImages(images) {
+  if (!Array.isArray(images)) return [];
+  return images.slice(0, 6).map((img, i) => {
+    if (typeof img === 'string') return { url: img, alt: '' };
+    return {
+      url: String(img.url || '').slice(0, 2_500_000),
+      alt: String(img.alt || '').slice(0, 200),
+    };
+  }).filter(i => i.url);
+}
+
+function sanitizeVariants(variants) {
+  if (!Array.isArray(variants)) return [];
+  return variants.slice(0, 12).map(v => ({
+    id: v.id || uuidv4(),
+    size: String(v.size || '').slice(0, 40),
+    price: Number(v.price) || 0,
+    mrp: Number(v.mrp) || 0,
+    stock: Number(v.stock) || 0,
+    sku: String(v.sku || '').slice(0, 60),
+    weight: String(v.weight || '').slice(0, 40),
+    barcode: String(v.barcode || '').slice(0, 40),
+    gst: Number(v.gst) || 0,
+  })).filter(v => v.size);
+}
+
 async function handler(request, ctx) {
   const params = (ctx && ctx.params) ? await ctx.params : {};
   const path = (params && Array.isArray(params.path)) ? params.path.join('/') : '';
   const method = (request && request.method) || 'GET';
 
   try {
-    // ============ PUBLIC ROUTES ============
     if (path === '' || path === 'health') {
       return NextResponse.json({ ok: true, service: 'DUST API', timestamp: new Date().toISOString() });
     }
 
-    // Products list (reads from MongoDB, seeds if empty)
+    // Public products list
     if (path === 'products' && method === 'GET') {
       const { searchParams } = new URL(request.url);
       const category = searchParams.get('category');
       const bestSeller = searchParams.get('bestSeller');
+      const search = (searchParams.get('search') || '').trim().toLowerCase();
       try {
         const db = await getDb();
         await ensureProductsSeeded(db);
         const query = {};
         if (category && category !== 'all') query.category = category;
         if (bestSeller === 'true') query.bestSeller = true;
-        const list = await db.collection('products').find(query, { projection: { _id: 0 } }).sort({ order: 1, name: 1 }).toArray();
-        return NextResponse.json({ products: list });
+        let list = await db.collection('products').find(query, { projection: { _id: 0 } }).sort({ order: 1, name: 1 }).toArray();
+        if (search) list = list.filter(p => (p.name || '').toLowerCase().includes(search) || (p.tagline || '').toLowerCase().includes(search) || (p.id || '').toLowerCase().includes(search));
+        return NextResponse.json({ products: list.map(normalizeProduct) });
       } catch {
         let list = [...SEED_PRODUCTS];
         if (category && category !== 'all') list = list.filter(p => p.category === category);
         if (bestSeller === 'true') list = list.filter(p => p.bestSeller);
-        return NextResponse.json({ products: list });
+        return NextResponse.json({ products: list.map(normalizeProduct) });
       }
     }
 
@@ -53,11 +82,11 @@ async function handler(request, ctx) {
         await ensureProductsSeeded(db);
         const product = await db.collection('products').findOne({ id }, { projection: { _id: 0 } });
         if (!product) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-        return NextResponse.json({ product });
+        return NextResponse.json({ product: normalizeProduct(product) });
       } catch {
         const product = SEED_PRODUCTS.find(p => p.id === id);
         if (!product) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-        return NextResponse.json({ product });
+        return NextResponse.json({ product: normalizeProduct(product) });
       }
     }
 
@@ -122,17 +151,17 @@ async function handler(request, ctx) {
       if (guard) return guard;
     }
 
-    // Dashboard stats
     if (path === 'admin/stats' && method === 'GET') {
       const db = await getDb();
       await ensureProductsSeeded(db);
-      const [products, newsletter, distributor, contacts] = await Promise.all([
+      const [products, newsletter, distributor, contacts, outOfStock] = await Promise.all([
         db.collection('products').countDocuments(),
         db.collection('newsletter').countDocuments(),
         db.collection('distributor_inquiries').countDocuments(),
         db.collection('contacts').countDocuments().catch(() => 0),
+        db.collection('products').countDocuments({ 'variants.stock': { $lte: 5 } }).catch(() => 0),
       ]);
-      return NextResponse.json({ products, newsletter, distributor, contacts });
+      return NextResponse.json({ products, newsletter, distributor, contacts, outOfStock });
     }
 
     // Products CRUD
@@ -140,7 +169,7 @@ async function handler(request, ctx) {
       const db = await getDb();
       await ensureProductsSeeded(db);
       const list = await db.collection('products').find({}, { projection: { _id: 0 } }).sort({ order: 1, name: 1 }).toArray();
-      return NextResponse.json({ products: list });
+      return NextResponse.json({ products: list.map(normalizeProduct) });
     }
 
     if (path === 'admin/products' && method === 'POST') {
@@ -156,17 +185,40 @@ async function handler(request, ctx) {
         tagline: body.tagline || '',
         price: Number(body.price) || 0,
         mrp: Number(body.mrp) || 0,
-        image: body.image || '',
         color: body.color || 'from-emerald-500 to-emerald-700',
         ingredients: Array.isArray(body.ingredients) ? body.ingredients : [],
         nutrition: body.nutrition || {},
         badges: Array.isArray(body.badges) ? body.badges : [],
         bestSeller: !!body.bestSeller,
         order: Number(body.order) || 999,
+        images: sanitizeImages(body.images),
+        variants: sanitizeVariants(body.variants),
+        details: {
+          sku: String(body.details?.sku || '').slice(0, 60),
+          barcode: String(body.details?.barcode || '').slice(0, 40),
+          brand: String(body.details?.brand || 'DUST™').slice(0, 60),
+          shelfLife: String(body.details?.shelfLife || '').slice(0, 60),
+          allergens: String(body.details?.allergens || '').slice(0, 200),
+          storage: String(body.details?.storage || '').slice(0, 300),
+          description: String(body.details?.description || '').slice(0, 5000),
+        },
         createdAt: new Date().toISOString(),
       };
       await db.collection('products').insertOne(doc);
-      return NextResponse.json({ ok: true, product: { ...doc, _id: undefined } });
+      return NextResponse.json({ ok: true, product: normalizeProduct({ ...doc, _id: undefined }) });
+    }
+
+    // Duplicate
+    if (path.match(/^admin\/products\/[^/]+\/duplicate$/) && method === 'POST') {
+      const id = path.split('/')[2];
+      const db = await getDb();
+      const src = await db.collection('products').findOne({ id }, { projection: { _id: 0 } });
+      if (!src) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      let newId = `${src.id}-copy`; let n = 1;
+      while (await db.collection('products').findOne({ id: newId })) { n++; newId = `${src.id}-copy-${n}`; }
+      const copy = { ...src, id: newId, name: `${src.name} (Copy)`, order: (src.order || 999) + 1, createdAt: new Date().toISOString() };
+      await db.collection('products').insertOne(copy);
+      return NextResponse.json({ ok: true, product: normalizeProduct(copy) });
     }
 
     if (path.startsWith('admin/products/') && method === 'PUT') {
@@ -179,6 +231,8 @@ async function handler(request, ctx) {
       if (update.mrp !== undefined) update.mrp = Number(update.mrp);
       if (update.order !== undefined) update.order = Number(update.order);
       if (update.bestSeller !== undefined) update.bestSeller = !!update.bestSeller;
+      if (update.images !== undefined) update.images = sanitizeImages(update.images);
+      if (update.variants !== undefined) update.variants = sanitizeVariants(update.variants);
       update.updatedAt = new Date().toISOString();
       const r = await db.collection('products').updateOne({ id }, { $set: update });
       if (!r.matchedCount) return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -192,7 +246,6 @@ async function handler(request, ctx) {
       return NextResponse.json({ ok: true, deleted: r.deletedCount });
     }
 
-    // Inquiries / subscribers
     if (path === 'admin/newsletter' && method === 'GET') {
       const db = await getDb();
       const list = await db.collection('newsletter').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(500).toArray();
