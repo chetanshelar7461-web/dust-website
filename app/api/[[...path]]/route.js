@@ -1,20 +1,17 @@
 import { NextResponse } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
 import { getDb } from '@/lib/mongo';
+import { signToken, sessionCookie, clearCookie, getSessionFromRequest } from '@/lib/auth';
+import { ensureProductsSeeded, SEED_PRODUCTS } from '@/lib/products-seed';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-const PRODUCTS = [
-  { id: 'mango-magic', name: 'Mango Magic', category: 'fruit-drinks', tagline: 'Sun-ripened Alphonso in every sip', price: 249, mrp: 299, image: 'https://images.pexels.com/photos/37816783/pexels-photo-37816783.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940', color: 'from-amber-400 to-orange-500', ingredients: ['Alphonso Mango Powder', 'Cane Sugar', 'Sea Salt', 'Natural Acidifier'], nutrition: { calories: 45, protein: '0.5g', carbs: '11g', sugar: '9g', fat: '0g' }, badges: ['Real Fruit', 'No Preservatives'], bestSeller: true },
-  { id: 'lemon-zing', name: 'Lemon Zing', category: 'fruit-drinks', tagline: 'Zesty Nagpur lemon, instantly', price: 199, mrp: 249, image: 'https://images.pexels.com/photos/31428126/pexels-photo-31428126.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940', color: 'from-lime-400 to-emerald-500', ingredients: ['Lemon Powder', 'Rock Salt', 'Cane Sugar', 'Mint Extract'], nutrition: { calories: 32, protein: '0.2g', carbs: '8g', sugar: '7g', fat: '0g' }, badges: ['Vitamin C', 'Instant'], bestSeller: true },
-  { id: 'jamun-shot', name: 'Jamun Digestive Shot', category: 'digestive-shots', tagline: 'Ancient wisdom, modern format', price: 349, mrp: 399, image: 'https://images.pexels.com/photos/12303101/pexels-photo-12303101.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940', color: 'from-purple-500 to-fuchsia-600', ingredients: ['Jamun Powder', 'Ginger', 'Black Salt', 'Ajwain'], nutrition: { calories: 28, protein: '0.4g', carbs: '6g', sugar: '4g', fat: '0g' }, badges: ['Gut Health', 'Ayurvedic'] },
-  { id: 'tulsi-tea', name: 'Tulsi Ginger Tea', category: 'tea-premixes', tagline: 'Sip Himalaya, anywhere', price: 279, mrp: 329, image: 'https://images.pexels.com/photos/11490130/pexels-photo-11490130.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940', color: 'from-emerald-500 to-teal-600', ingredients: ['Tulsi', 'Ginger', 'Cardamom', 'Assam Tea Powder'], nutrition: { calories: 40, protein: '1g', carbs: '8g', sugar: '6g', fat: '0.5g' }, badges: ['Immunity', 'Warm & Cold'] },
-  { id: 'ashwa-wellness', name: 'Ashwagandha Calm', category: 'herbal-wellness', tagline: 'Adaptogenic ritual, on the go', price: 399, mrp: 499, image: 'https://images.pexels.com/photos/2622185/pexels-photo-2622185.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940', color: 'from-green-600 to-emerald-700', ingredients: ['Ashwagandha Root', 'Cocoa', 'Cinnamon', 'Coconut Milk Powder'], nutrition: { calories: 60, protein: '2g', carbs: '9g', sugar: '5g', fat: '2g' }, badges: ['Stress Relief', 'Vegan'] },
-  { id: 'plant-protein', name: 'Cocoa Plant Protein', category: 'protein-mixes', tagline: '20g plant protein. Zero compromise.', price: 899, mrp: 1099, image: 'https://images.pexels.com/photos/5673668/pexels-photo-5673668.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940', color: 'from-stone-600 to-amber-800', ingredients: ['Pea Protein', 'Brown Rice Protein', 'Cocoa', 'Stevia'], nutrition: { calories: 120, protein: '20g', carbs: '6g', sugar: '1g', fat: '2g' }, badges: ['20g Protein', 'Plant-Based'], bestSeller: true },
-  { id: 'coconut-electro', name: 'Coconut Electro', category: 'functional-nutrition', tagline: 'Nature’s electrolyte, powdered', price: 329, mrp: 379, image: 'https://images.pexels.com/photos/34239783/pexels-photo-34239783.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940', color: 'from-cyan-400 to-sky-500', ingredients: ['Tender Coconut Powder', 'Himalayan Salt', 'Potassium Citrate'], nutrition: { calories: 50, protein: '0.5g', carbs: '12g', sugar: '10g', fat: '0g' }, badges: ['Electrolytes', 'Post-Workout'] },
-  { id: 'guava-chilli', name: 'Guava Chilli', category: 'fruit-drinks', tagline: 'Streetside nostalgia, upgraded', price: 219, mrp: 259, image: 'https://images.pexels.com/photos/12738991/pexels-photo-12738991.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940', color: 'from-pink-400 to-rose-500', ingredients: ['Guava Powder', 'Red Chilli', 'Black Salt', 'Lemon'], nutrition: { calories: 38, protein: '0.4g', carbs: '9g', sugar: '7g', fat: '0g' }, badges: ['Bold Flavor', 'Real Fruit'] }
-];
+function requireAdmin(request) {
+  const s = getSessionFromRequest(request);
+  if (!s || s.role !== 'admin') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  return null;
+}
 
 async function handler(request, ctx) {
   const params = (ctx && ctx.params) ? await ctx.params : {};
@@ -22,43 +19,57 @@ async function handler(request, ctx) {
   const method = (request && request.method) || 'GET';
 
   try {
-    // Health check
+    // ============ PUBLIC ROUTES ============
     if (path === '' || path === 'health') {
       return NextResponse.json({ ok: true, service: 'DUST API', timestamp: new Date().toISOString() });
     }
 
-    // Products list
+    // Products list (reads from MongoDB, seeds if empty)
     if (path === 'products' && method === 'GET') {
       const { searchParams } = new URL(request.url);
       const category = searchParams.get('category');
       const bestSeller = searchParams.get('bestSeller');
-      let list = [...PRODUCTS];
-      if (category && category !== 'all') list = list.filter(p => p.category === category);
-      if (bestSeller === 'true') list = list.filter(p => p.bestSeller);
-      return NextResponse.json({ products: list });
+      try {
+        const db = await getDb();
+        await ensureProductsSeeded(db);
+        const query = {};
+        if (category && category !== 'all') query.category = category;
+        if (bestSeller === 'true') query.bestSeller = true;
+        const list = await db.collection('products').find(query, { projection: { _id: 0 } }).sort({ order: 1, name: 1 }).toArray();
+        return NextResponse.json({ products: list });
+      } catch {
+        let list = [...SEED_PRODUCTS];
+        if (category && category !== 'all') list = list.filter(p => p.category === category);
+        if (bestSeller === 'true') list = list.filter(p => p.bestSeller);
+        return NextResponse.json({ products: list });
+      }
     }
 
     // Single product
     if (path.startsWith('products/') && method === 'GET') {
       const id = path.split('/')[1];
-      const product = PRODUCTS.find(p => p.id === id);
-      if (!product) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-      return NextResponse.json({ product });
+      try {
+        const db = await getDb();
+        await ensureProductsSeeded(db);
+        const product = await db.collection('products').findOne({ id }, { projection: { _id: 0 } });
+        if (!product) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        return NextResponse.json({ product });
+      } catch {
+        const product = SEED_PRODUCTS.find(p => p.id === id);
+        if (!product) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        return NextResponse.json({ product });
+      }
     }
 
-    // Newsletter subscribe
     if (path === 'newsletter' && method === 'POST') {
       const { email } = await request.json();
-      if (!email || !email.includes('@')) {
-        return NextResponse.json({ error: 'Invalid email' }, { status: 400 });
-      }
+      if (!email || !email.includes('@')) return NextResponse.json({ error: 'Invalid email' }, { status: 400 });
       const db = await getDb();
       const doc = { id: uuidv4(), email, createdAt: new Date().toISOString() };
       await db.collection('newsletter').insertOne(doc);
       return NextResponse.json({ ok: true, id: doc.id });
     }
 
-    // Distributor inquiry
     if (path === 'distributor' && method === 'POST') {
       const body = await request.json();
       const required = ['name', 'email', 'phone', 'city'];
@@ -69,7 +80,6 @@ async function handler(request, ctx) {
       return NextResponse.json({ ok: true, id: doc.id });
     }
 
-    // Contact/general inquiry
     if (path === 'contact' && method === 'POST') {
       const body = await request.json();
       if (!body.email || !body.message) return NextResponse.json({ error: 'Missing fields' }, { status: 400 });
@@ -77,6 +87,126 @@ async function handler(request, ctx) {
       const doc = { id: uuidv4(), ...body, createdAt: new Date().toISOString() };
       await db.collection('contacts').insertOne(doc);
       return NextResponse.json({ ok: true, id: doc.id });
+    }
+
+    // ============ AUTH ============
+    if (path === 'admin/login' && method === 'POST') {
+      const { email, password } = await request.json();
+      const okEmail = String(email).trim().toLowerCase() === String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+      const okPass = String(password) === String(process.env.ADMIN_PASSWORD || '');
+      if (!okEmail || !okPass) {
+        await new Promise(r => setTimeout(r, 400));
+        return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+      }
+      const token = signToken({ email, role: 'admin' });
+      const res = NextResponse.json({ ok: true, email });
+      res.headers.set('Set-Cookie', sessionCookie(token));
+      return res;
+    }
+
+    if (path === 'admin/logout' && method === 'POST') {
+      const res = NextResponse.json({ ok: true });
+      res.headers.set('Set-Cookie', clearCookie());
+      return res;
+    }
+
+    if (path === 'admin/me' && method === 'GET') {
+      const s = getSessionFromRequest(request);
+      if (!s) return NextResponse.json({ user: null }, { status: 200 });
+      return NextResponse.json({ user: { email: s.email, role: s.role } });
+    }
+
+    // ============ ADMIN (protected) ============
+    if (path.startsWith('admin/')) {
+      const guard = requireAdmin(request);
+      if (guard) return guard;
+    }
+
+    // Dashboard stats
+    if (path === 'admin/stats' && method === 'GET') {
+      const db = await getDb();
+      await ensureProductsSeeded(db);
+      const [products, newsletter, distributor, contacts] = await Promise.all([
+        db.collection('products').countDocuments(),
+        db.collection('newsletter').countDocuments(),
+        db.collection('distributor_inquiries').countDocuments(),
+        db.collection('contacts').countDocuments().catch(() => 0),
+      ]);
+      return NextResponse.json({ products, newsletter, distributor, contacts });
+    }
+
+    // Products CRUD
+    if (path === 'admin/products' && method === 'GET') {
+      const db = await getDb();
+      await ensureProductsSeeded(db);
+      const list = await db.collection('products').find({}, { projection: { _id: 0 } }).sort({ order: 1, name: 1 }).toArray();
+      return NextResponse.json({ products: list });
+    }
+
+    if (path === 'admin/products' && method === 'POST') {
+      const body = await request.json();
+      if (!body.name || !body.id) return NextResponse.json({ error: 'id and name required' }, { status: 400 });
+      const db = await getDb();
+      const exists = await db.collection('products').findOne({ id: body.id });
+      if (exists) return NextResponse.json({ error: 'Product ID already exists' }, { status: 400 });
+      const doc = {
+        id: body.id,
+        name: body.name,
+        category: body.category || 'fruit-drinks',
+        tagline: body.tagline || '',
+        price: Number(body.price) || 0,
+        mrp: Number(body.mrp) || 0,
+        image: body.image || '',
+        color: body.color || 'from-emerald-500 to-emerald-700',
+        ingredients: Array.isArray(body.ingredients) ? body.ingredients : [],
+        nutrition: body.nutrition || {},
+        badges: Array.isArray(body.badges) ? body.badges : [],
+        bestSeller: !!body.bestSeller,
+        order: Number(body.order) || 999,
+        createdAt: new Date().toISOString(),
+      };
+      await db.collection('products').insertOne(doc);
+      return NextResponse.json({ ok: true, product: { ...doc, _id: undefined } });
+    }
+
+    if (path.startsWith('admin/products/') && method === 'PUT') {
+      const id = path.split('/')[2];
+      const body = await request.json();
+      const db = await getDb();
+      const update = { ...body };
+      delete update._id; delete update.id;
+      if (update.price !== undefined) update.price = Number(update.price);
+      if (update.mrp !== undefined) update.mrp = Number(update.mrp);
+      if (update.order !== undefined) update.order = Number(update.order);
+      if (update.bestSeller !== undefined) update.bestSeller = !!update.bestSeller;
+      update.updatedAt = new Date().toISOString();
+      const r = await db.collection('products').updateOne({ id }, { $set: update });
+      if (!r.matchedCount) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (path.startsWith('admin/products/') && method === 'DELETE') {
+      const id = path.split('/')[2];
+      const db = await getDb();
+      const r = await db.collection('products').deleteOne({ id });
+      return NextResponse.json({ ok: true, deleted: r.deletedCount });
+    }
+
+    // Inquiries / subscribers
+    if (path === 'admin/newsletter' && method === 'GET') {
+      const db = await getDb();
+      const list = await db.collection('newsletter').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(500).toArray();
+      return NextResponse.json({ items: list });
+    }
+    if (path === 'admin/distributor' && method === 'GET') {
+      const db = await getDb();
+      const list = await db.collection('distributor_inquiries').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(500).toArray();
+      return NextResponse.json({ items: list });
+    }
+    if (path === 'admin/contacts' && method === 'GET') {
+      const db = await getDb();
+      const list = await db.collection('contacts').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(500).toArray();
+      return NextResponse.json({ items: list });
     }
 
     return NextResponse.json({ error: 'Not found', path }, { status: 404 });
