@@ -10,20 +10,39 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Leaf, ArrowLeft, Loader2, ShoppingBag, Truck, CreditCard, Wallet } from 'lucide-react';
+import { Leaf, ArrowLeft, Loader2, ShoppingBag, Truck, CreditCard, Wallet, Ticket, X, CheckCircle2 } from 'lucide-react';
 
 export default function CheckoutPage() {
   const router = useRouter();
   const { items, subtotal, clear } = useCart();
   const [placing, setPlacing] = useState(false);
+  const [coupon, setCoupon] = useState(null);
+  const [couponCode, setCouponCode] = useState('');
+  const [applying, setApplying] = useState(false);
   const [form, setForm] = useState({
     name: '', email: '', phone: '',
     address: '', city: '', state: '', pincode: '',
     notes: '', payment: 'cod',
   });
 
-  const shipping = subtotal >= 499 || subtotal === 0 ? 0 : 49;
-  const total = subtotal + shipping;
+  const discount = coupon?.discount || 0;
+  const freeShipping = !!coupon?.freeShipping;
+  const shipping = freeShipping ? 0 : (subtotal >= 499 || subtotal === 0 ? 0 : 49);
+  const total = Math.max(0, subtotal - discount + shipping);
+
+  const applyCoupon = async () => {
+    if (!couponCode.trim()) return;
+    setApplying(true);
+    try {
+      const res = await fetch('/api/coupons/validate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: couponCode, subtotal }) });
+      const d = await res.json();
+      if (!d.valid) throw new Error(d.error || 'Invalid coupon');
+      setCoupon(d);
+      toast.success(d.message);
+    } catch (err) { toast.error(err.message); }
+    setApplying(false);
+  };
+  const removeCoupon = () => { setCoupon(null); setCouponCode(''); };
 
   useEffect(() => {
     if (items.length === 0 && !placing) {
@@ -45,7 +64,7 @@ export default function CheckoutPage() {
           items: items.map(i => ({ productId: i.productId, variantId: i.variantId, name: i.name, size: i.size, price: i.price, qty: i.qty })),
           customer: { name: form.name, email: form.email, phone: form.phone },
           shippingAddress: { line1: form.address, city: form.city, state: form.state, pincode: form.pincode, notes: form.notes },
-          subtotal, shipping, total,
+          subtotal, shipping, discount, coupon: coupon?.code || null, total,
           paymentMethod: form.payment,
         }),
       });
@@ -144,8 +163,25 @@ export default function CheckoutPage() {
             </div>
             <div className="mt-5 pt-4 border-t border-emerald-100 space-y-1 text-sm">
               <div className="flex justify-between text-emerald-950/70"><span>Subtotal</span><span>₹{subtotal}</span></div>
+              {discount > 0 && <div className="flex justify-between text-emerald-700 font-medium"><span className="inline-flex items-center gap-1"><Ticket className="w-3.5 h-3.5"/> {coupon.code}</span><span>−₹{discount}</span></div>}
               <div className="flex justify-between text-emerald-950/70"><span className="inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5"/> Shipping</span><span>{shipping === 0 ? <span className="text-emerald-700 font-medium">FREE</span> : `₹${shipping}`}</span></div>
               <div className="flex justify-between text-lg font-bold text-emerald-950 pt-2 border-t border-emerald-100 mt-2"><span>Total</span><span>₹{total}</span></div>
+            </div>
+            <div className="mt-5 pt-4 border-t border-emerald-100">
+              {coupon ? (
+                <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <div className="flex items-center gap-2 text-emerald-800"><CheckCircle2 className="w-4 h-4"/><span className="font-mono font-semibold text-sm">{coupon.code}</span><span className="text-xs">applied</span></div>
+                  <button onClick={removeCoupon} className="text-emerald-700 hover:text-red-500"><X className="w-4 h-4"/></button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label className="text-xs text-emerald-950/60 flex items-center gap-1.5"><Ticket className="w-3.5 h-3.5"/> Have a coupon code?</Label>
+                  <div className="flex gap-2">
+                    <Input value={couponCode} onChange={e => setCouponCode(e.target.value.toUpperCase())} placeholder="DUST10" className="font-mono uppercase h-9 text-sm"/>
+                    <Button type="button" onClick={applyCoupon} disabled={applying || !couponCode.trim()} variant="outline" className="h-9">{applying ? <Loader2 className="w-4 h-4 animate-spin"/> : 'Apply'}</Button>
+                  </div>
+                </div>
+              )}
             </div>
           </CardContent></Card>
         </div>

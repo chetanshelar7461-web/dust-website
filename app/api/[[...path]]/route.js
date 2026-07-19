@@ -361,13 +361,16 @@ async function handler(request, ctx) {
       const doc = {
         id: uuidv4(), orderNumber,
         items: body.items, customer: body.customer, shippingAddress: body.shippingAddress || {},
-        subtotal: Number(body.subtotal) || 0, shipping: Number(body.shipping) || 0, total: Number(body.total) || 0,
+        subtotal: Number(body.subtotal) || 0, shipping: Number(body.shipping) || 0,
+        discount: Number(body.discount) || 0, coupon: body.coupon || null,
+        total: Number(body.total) || 0,
         paymentMethod: body.paymentMethod || 'cod',
         paymentStatus: body.paymentMethod === 'cod' ? 'pending_cod' : 'pending',
         status: 'new',
         createdAt: new Date().toISOString(),
       };
       await db.collection('orders').insertOne(doc);
+      if (body.coupon) await db.collection('coupons').updateOne({ code: body.coupon }, { $inc: { usageCount: 1 } });
       return NextResponse.json({ ok: true, orderId: doc.id, orderNumber });
     }
     if (path.startsWith('orders/') && method === 'GET') {
@@ -390,6 +393,60 @@ async function handler(request, ctx) {
       update.updatedAt = new Date().toISOString();
       const r = await db.collection('orders').updateOne({ id }, { $set: update });
       if (!r.matchedCount) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      return NextResponse.json({ ok: true });
+    }
+
+    // ==== Coupons ====
+    if (path === 'coupons/validate' && method === 'POST') {
+      const { code, subtotal } = await request.json();
+      if (!code) return NextResponse.json({ valid: false, error: 'Enter a code' }, { status: 400 });
+      const db = await getDb();
+      const c = await db.collection('coupons').findOne({ code: String(code).trim().toUpperCase() });
+      if (!c) return NextResponse.json({ valid: false, error: 'Invalid coupon' }, { status: 404 });
+      if (!c.active) return NextResponse.json({ valid: false, error: 'This coupon is inactive' }, { status: 400 });
+      if (c.expiresAt && new Date(c.expiresAt) < new Date()) return NextResponse.json({ valid: false, error: 'Coupon expired' }, { status: 400 });
+      if (c.usageLimit > 0 && (c.usageCount || 0) >= c.usageLimit) return NextResponse.json({ valid: false, error: 'Coupon usage limit reached' }, { status: 400 });
+      const sub = Number(subtotal) || 0;
+      if (c.minOrder > 0 && sub < c.minOrder) return NextResponse.json({ valid: false, error: `Minimum order \u20b9${c.minOrder} required` }, { status: 400 });
+      let discount = 0, freeShipping = false;
+      if (c.type === 'percentage') { discount = Math.round(sub * c.value / 100); if (c.maxDiscount > 0) discount = Math.min(discount, c.maxDiscount); }
+      else if (c.type === 'fixed') { discount = Math.min(c.value, sub); }
+      else if (c.type === 'free_shipping') { freeShipping = true; }
+      return NextResponse.json({ valid: true, code: c.code, type: c.type, discount, freeShipping, message: c.type === 'free_shipping' ? 'FREE shipping applied' : `\u20b9${discount} off applied` });
+    }
+
+    if (path === 'admin/coupons' && method === 'GET') {
+      const db = await getDb();
+      const list = await db.collection('coupons').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).toArray();
+      return NextResponse.json({ coupons: list });
+    }
+    if (path === 'admin/coupons' && method === 'POST') {
+      const body = await request.json();
+      if (!body.code) return NextResponse.json({ error: 'Code required' }, { status: 400 });
+      const db = await getDb();
+      const code = body.code.trim().toUpperCase();
+      const exists = await db.collection('coupons').findOne({ code });
+      if (exists) return NextResponse.json({ error: 'Code already exists' }, { status: 400 });
+      const doc = { id: uuidv4(), code, type: body.type || 'percentage', value: Number(body.value) || 0, minOrder: Number(body.minOrder) || 0, maxDiscount: Number(body.maxDiscount) || 0, expiresAt: body.expiresAt || null, usageLimit: Number(body.usageLimit) || 0, usageCount: 0, active: body.active !== false, description: body.description || '', createdAt: new Date().toISOString() };
+      await db.collection('coupons').insertOne(doc);
+      return NextResponse.json({ ok: true, coupon: doc });
+    }
+    if (path.startsWith('admin/coupons/') && method === 'PUT') {
+      const id = path.split('/')[2];
+      const body = await request.json();
+      const db = await getDb();
+      const update = { ...body }; delete update._id; delete update.id;
+      if (update.code) update.code = String(update.code).trim().toUpperCase();
+      ['value', 'minOrder', 'maxDiscount', 'usageLimit'].forEach(k => { if (update[k] !== undefined) update[k] = Number(update[k]); });
+      update.updatedAt = new Date().toISOString();
+      const r = await db.collection('coupons').updateOne({ id }, { $set: update });
+      if (!r.matchedCount) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      return NextResponse.json({ ok: true });
+    }
+    if (path.startsWith('admin/coupons/') && method === 'DELETE') {
+      const id = path.split('/')[2];
+      const db = await getDb();
+      await db.collection('coupons').deleteOne({ id });
       return NextResponse.json({ ok: true });
     }    return NextResponse.json({ error: 'Not found', path }, { status: 404 });
   } catch (err) {
