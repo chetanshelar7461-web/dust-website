@@ -11,6 +11,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ArrowLeft, ArrowRight, Leaf, ShoppingCart, Minus, Plus, Check, Package, Droplet, MessageCircle, Star } from 'lucide-react';
 import { useCart } from '@/hooks/use-cart';
+import { ProductReviews } from '@/components/product-reviews';
 
 const FAQS = [
   { q: 'How long does the powder stay fresh?', a: 'Each DUST™ sachet stays fresh for 18 months from manufacturing date when stored in a cool, dry place. No refrigeration needed.' },
@@ -219,6 +220,8 @@ export default function ProductPage({ params }) {
               ))}
             </Accordion>
           </div>
+
+          <ProductReviews productId={product.id} productName={product.name}/>
         </div>
       </section>
 

@@ -234,6 +234,54 @@ async function handler(request, ctx) {
       return NextResponse.json({ ok: true });
     }
 
+    // ==== Reviews ====
+    if (path === 'reviews' && method === 'GET') {
+      const { searchParams } = new URL(request.url);
+      const productId = searchParams.get('productId');
+      if (!productId) return NextResponse.json({ reviews: [] });
+      const db = await getDb();
+      const reviews = await db.collection('product_reviews').find({ productId, status: 'approved' }, { projection: { _id: 0, email: 0 } }).sort({ createdAt: -1 }).limit(200).toArray();
+      return NextResponse.json({ reviews });
+    }
+    if (path === 'reviews' && method === 'POST') {
+      const body = await request.json();
+      if (!body.productId || !body.name || !body.email || !body.comment || !body.rating) return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+      const db = await getDb();
+      const doc = { id: uuidv4(), productId: body.productId, name: String(body.name).slice(0, 80), email: String(body.email).slice(0, 120), rating: Math.min(5, Math.max(1, Number(body.rating))), title: String(body.title || '').slice(0, 120), comment: String(body.comment).slice(0, 2000), verified: false, status: 'pending', createdAt: new Date().toISOString() };
+      await db.collection('product_reviews').insertOne(doc);
+      return NextResponse.json({ ok: true, id: doc.id });
+    }
+
+    // Admin reviews
+    if (path === 'admin/reviews' && method === 'GET') {
+      const guard = requireAdmin(request); if (guard) return guard;
+      const db = await getDb();
+      const reviews = await db.collection('product_reviews').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(500).toArray();
+      return NextResponse.json({ reviews });
+    }
+    if (path.startsWith('admin/reviews/') && method === 'PUT') {
+      const guard = requireAdmin(request); if (guard) return guard;
+      const s = getSessionFromRequest(request);
+      const id = path.split('/')[2];
+      const body = await request.json();
+      const db = await getDb();
+      const update = { status: body.status, updatedAt: new Date().toISOString() };
+      if (body.status === 'approved') update.verified = true;
+      const r = await db.collection('product_reviews').updateOne({ id }, { $set: update });
+      if (!r.matchedCount) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      await audit(db, s, `review.${body.status}`, 'review', id, null);
+      return NextResponse.json({ ok: true });
+    }
+    if (path.startsWith('admin/reviews/') && method === 'DELETE') {
+      const guard = requireAdmin(request); if (guard) return guard;
+      const s = getSessionFromRequest(request);
+      const id = path.split('/')[2];
+      const db = await getDb();
+      await db.collection('product_reviews').deleteOne({ id });
+      await audit(db, s, 'review.delete', 'review', id, null);
+      return NextResponse.json({ ok: true });
+    }
+
     // ==== Audit log ====
     if (path === 'admin/audit' && method === 'GET') {
       const guard = requireAdmin(request); if (guard) return guard;
