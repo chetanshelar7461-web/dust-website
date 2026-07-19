@@ -234,6 +234,36 @@ async function handler(request, ctx) {
       return NextResponse.json({ ok: true });
     }
 
+    // ==== Inventory / Purchases ====
+    if (path === 'admin/inventory/purchases' && method === 'GET') {
+      const guard = requireAdmin(request); if (guard) return guard;
+      const db = await getDb();
+      const list = await db.collection('inventory_purchases').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(500).toArray();
+      return NextResponse.json({ purchases: list });
+    }
+    if (path === 'admin/inventory/purchases' && method === 'POST') {
+      const guard = requireAdmin(request); if (guard) return guard;
+      const s = getSessionFromRequest(request);
+      const body = await request.json();
+      const qty = Number(body.qty);
+      if (!body.productId || !body.variantId || !qty || qty <= 0) return NextResponse.json({ error: 'Missing productId, variantId or qty' }, { status: 400 });
+      const db = await getDb();
+      const product = await db.collection('products').findOne({ id: body.productId });
+      if (!product) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+      const variant = (product.variants || []).find(v => (v.id === body.variantId || v.sku === body.variantId));
+      if (!variant) return NextResponse.json({ error: 'Variant not found' }, { status: 404 });
+      // Increment stock
+      await db.collection('products').updateOne(
+        { id: body.productId },
+        { $inc: { 'variants.$[v].stock': qty } },
+        { arrayFilters: [{ $or: [{ 'v.id': body.variantId }, { 'v.sku': body.variantId }] }] }
+      );
+      const doc = { id: uuidv4(), productId: body.productId, productName: product.name, variantId: body.variantId, size: variant.size, qty, cost: Number(body.cost) || 0, supplier: body.supplier || '', note: body.note || '', createdBy: s?.email, createdAt: new Date().toISOString() };
+      await db.collection('inventory_purchases').insertOne(doc);
+      await audit(db, s, 'inventory.purchase', 'variant', body.variantId, { productId: body.productId, qty });
+      return NextResponse.json({ ok: true, purchase: doc });
+    }
+
     // ==== Reviews ====
     if (path === 'reviews' && method === 'GET') {
       const { searchParams } = new URL(request.url);
@@ -503,6 +533,18 @@ async function handler(request, ctx) {
         createdAt: new Date().toISOString(),
       };
       await db.collection('orders').insertOne(doc);
+      // Decrement stock for each variant purchased
+      for (const it of body.items) {
+        if (it.variantId) {
+          try {
+            await db.collection('products').updateOne(
+              { id: it.productId },
+              { $inc: { 'variants.$[v].stock': -Number(it.qty || 1) } },
+              { arrayFilters: [{ $or: [{ 'v.id': it.variantId }, { 'v.sku': it.variantId }] }] }
+            );
+          } catch (e) {}
+        }
+      }
       if (body.coupon) await db.collection('coupons').updateOne({ code: body.coupon }, { $inc: { usageCount: 1 } });
       return NextResponse.json({ ok: true, orderId: doc.id, orderNumber });
     }
