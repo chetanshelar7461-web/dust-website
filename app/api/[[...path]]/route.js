@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
 import { getDb } from '@/lib/mongo';
-import { signToken, sessionCookie, clearCookie, getSessionFromRequest } from '@/lib/auth';
+import { signToken, sessionCookie, clearCookie, getSessionFromRequest, hashPassword, verifyPassword } from '@/lib/auth';
 import { ensureProductsSeeded, SEED_PRODUCTS } from '@/lib/products-seed';
 import { normalizeProduct } from '@/lib/product-helpers';
 import { getHomepageContent, saveHomepageContent, DEFAULT_HOMEPAGE } from '@/lib/site-content';
@@ -9,9 +9,24 @@ import { getHomepageContent, saveHomepageContent, DEFAULT_HOMEPAGE } from '@/lib
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
+async function audit(db, session, action, resource, resourceId, meta) {
+  try {
+    await db.collection('audit_logs').insertOne({
+      id: uuidv4(), userEmail: session?.email || 'system', userId: session?.userId || null,
+      action, resource: resource || null, resourceId: resourceId || null, meta: meta || null,
+      createdAt: new Date().toISOString(),
+    });
+  } catch (e) {}
+}
+
 function requireAdmin(request) {
   const s = getSessionFromRequest(request);
-  if (!s || s.role !== 'admin') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!s || !['super_admin', 'admin', 'manager', 'content_editor', 'inventory_manager'].includes(s.role)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  return null;
+}
+function requireSuper(request) {
+  const s = getSessionFromRequest(request);
+  if (!s || s.role !== 'super_admin') return NextResponse.json({ error: 'Only Super Admin can perform this action' }, { status: 403 });
   return null;
 }
 
@@ -133,14 +148,27 @@ async function handler(request, ctx) {
     // ============ AUTH ============
     if (path === 'admin/login' && method === 'POST') {
       const { email, password } = await request.json();
-      const okEmail = String(email).trim().toLowerCase() === String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-      const okPass = String(password) === String(process.env.ADMIN_PASSWORD || '');
-      if (!okEmail || !okPass) {
+      const cleanEmail = String(email).trim().toLowerCase();
+      const db = await getDb();
+      let user = await db.collection('admin_users').findOne({ email: cleanEmail });
+      let role = null, name = null, userId = null;
+      if (user) {
+        if (user.active === false) return NextResponse.json({ error: 'Account disabled' }, { status: 403 });
+        if (!verifyPassword(String(password), user.passwordHash)) {
+          await new Promise(r => setTimeout(r, 400));
+          return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+        }
+        role = user.role; name = user.name; userId = user.id;
+      } else if (cleanEmail === String(process.env.ADMIN_EMAIL || '').trim().toLowerCase() && String(password) === String(process.env.ADMIN_PASSWORD || '')) {
+        role = 'super_admin'; name = 'Super Admin';
+      } else {
         await new Promise(r => setTimeout(r, 400));
         return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
       }
-      const token = signToken({ email, role: 'admin' });
-      const res = NextResponse.json({ ok: true, email });
+      if (user) await db.collection('admin_users').updateOne({ id: user.id }, { $set: { lastLoginAt: new Date().toISOString() }, $inc: { loginCount: 1 } });
+      await audit(db, { email: cleanEmail, userId }, 'login', 'admin', userId, { role });
+      const token = signToken({ email: cleanEmail, role, name, userId });
+      const res = NextResponse.json({ ok: true, email: cleanEmail, role, name });
       res.headers.set('Set-Cookie', sessionCookie(token));
       return res;
     }
@@ -154,7 +182,64 @@ async function handler(request, ctx) {
     if (path === 'admin/me' && method === 'GET') {
       const s = getSessionFromRequest(request);
       if (!s) return NextResponse.json({ user: null }, { status: 200 });
-      return NextResponse.json({ user: { email: s.email, role: s.role } });
+      return NextResponse.json({ user: { email: s.email, role: s.role, name: s.name || s.email } });
+    }
+
+    // ==== Admin Users ====
+    if (path === 'admin/users' && method === 'GET') {
+      const guard = requireAdmin(request); if (guard) return guard;
+      const db = await getDb();
+      const list = await db.collection('admin_users').find({}, { projection: { _id: 0, passwordHash: 0 } }).sort({ createdAt: 1 }).toArray();
+      return NextResponse.json({ users: list });
+    }
+    if (path === 'admin/users' && method === 'POST') {
+      const guard = requireSuper(request); if (guard) return guard;
+      const s = getSessionFromRequest(request);
+      const body = await request.json();
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!email || !body.password) return NextResponse.json({ error: 'Email and password required' }, { status: 400 });
+      const db = await getDb();
+      if (await db.collection('admin_users').findOne({ email })) return NextResponse.json({ error: 'User already exists' }, { status: 400 });
+      const doc = { id: uuidv4(), email, name: body.name || '', role: body.role || 'admin', passwordHash: hashPassword(body.password), active: body.active !== false, createdAt: new Date().toISOString(), loginCount: 0, lastLoginAt: null };
+      await db.collection('admin_users').insertOne(doc);
+      await audit(db, s, 'user.create', 'user', doc.id, { email, role: doc.role });
+      return NextResponse.json({ ok: true, user: { ...doc, passwordHash: undefined, _id: undefined } });
+    }
+    if (path.startsWith('admin/users/') && method === 'PUT') {
+      const guard = requireSuper(request); if (guard) return guard;
+      const s = getSessionFromRequest(request);
+      const id = path.split('/')[2];
+      const body = await request.json();
+      const update = {};
+      if (body.name !== undefined) update.name = body.name;
+      if (body.role) update.role = body.role;
+      if (body.active !== undefined) update.active = !!body.active;
+      if (body.password) update.passwordHash = hashPassword(body.password);
+      update.updatedAt = new Date().toISOString();
+      const db = await getDb();
+      const r = await db.collection('admin_users').updateOne({ id }, { $set: update });
+      if (!r.matchedCount) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      await audit(db, s, 'user.update', 'user', id, { fields: Object.keys(body) });
+      return NextResponse.json({ ok: true });
+    }
+    if (path.startsWith('admin/users/') && method === 'DELETE') {
+      const guard = requireSuper(request); if (guard) return guard;
+      const s = getSessionFromRequest(request);
+      const id = path.split('/')[2];
+      const db = await getDb();
+      const user = await db.collection('admin_users').findOne({ id });
+      if (user?.role === 'super_admin') return NextResponse.json({ error: 'Cannot delete Super Admin' }, { status: 400 });
+      await db.collection('admin_users').deleteOne({ id });
+      await audit(db, s, 'user.delete', 'user', id, { email: user?.email });
+      return NextResponse.json({ ok: true });
+    }
+
+    // ==== Audit log ====
+    if (path === 'admin/audit' && method === 'GET') {
+      const guard = requireAdmin(request); if (guard) return guard;
+      const db = await getDb();
+      const items = await db.collection('audit_logs').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(1000).toArray();
+      return NextResponse.json({ items });
     }
 
     // ============ ADMIN (protected) ============

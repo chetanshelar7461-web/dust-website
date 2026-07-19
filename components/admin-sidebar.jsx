@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, Package, Mail, Send, LogOut, Leaf, Menu, X, ExternalLink, Wand2, FileText, ShoppingBag, Ticket } from 'lucide-react';
+import { LayoutDashboard, Package, Mail, Send, LogOut, Leaf, Menu, X, ExternalLink, Wand2, FileText, ShoppingBag, Ticket, Users, Activity } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 
@@ -15,6 +15,8 @@ const NAV = [
   { href: '/admin/pages', label: 'Pages', icon: FileText },
   { href: '/admin/distributor', label: 'Distributor Inquiries', icon: Send },
   { href: '/admin/subscribers', label: 'Newsletter', icon: Mail },
+  { href: '/admin/users', label: 'Admin Users', icon: Users },
+  { href: '/admin/audit', label: 'Audit Log', icon: Activity },
 ];
 
 export function AdminSidebar({ email }) {
