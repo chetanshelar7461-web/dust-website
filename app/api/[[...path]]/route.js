@@ -351,7 +351,47 @@ async function handler(request, ctx) {
       return NextResponse.json({ ok: true });
     }
 
-    return NextResponse.json({ error: 'Not found', path }, { status: 404 });
+    // ==== Orders ====
+    if (path === 'orders' && method === 'POST') {
+      const body = await request.json();
+      if (!Array.isArray(body.items) || !body.items.length) return NextResponse.json({ error: 'Cart is empty' }, { status: 400 });
+      if (!body.customer?.name || !body.customer?.phone) return NextResponse.json({ error: 'Missing customer info' }, { status: 400 });
+      const db = await getDb();
+      const orderNumber = 'DUST' + Date.now().toString().slice(-8);
+      const doc = {
+        id: uuidv4(), orderNumber,
+        items: body.items, customer: body.customer, shippingAddress: body.shippingAddress || {},
+        subtotal: Number(body.subtotal) || 0, shipping: Number(body.shipping) || 0, total: Number(body.total) || 0,
+        paymentMethod: body.paymentMethod || 'cod',
+        paymentStatus: body.paymentMethod === 'cod' ? 'pending_cod' : 'pending',
+        status: 'new',
+        createdAt: new Date().toISOString(),
+      };
+      await db.collection('orders').insertOne(doc);
+      return NextResponse.json({ ok: true, orderId: doc.id, orderNumber });
+    }
+    if (path.startsWith('orders/') && method === 'GET') {
+      const id = path.split('/')[1];
+      const db = await getDb();
+      const order = await db.collection('orders').findOne({ id }, { projection: { _id: 0 } });
+      if (!order) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      return NextResponse.json({ order });
+    }
+    if (path === 'admin/orders' && method === 'GET') {
+      const db = await getDb();
+      const orders = await db.collection('orders').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(500).toArray();
+      return NextResponse.json({ orders });
+    }
+    if (path.startsWith('admin/orders/') && method === 'PUT') {
+      const id = path.split('/')[2];
+      const body = await request.json();
+      const db = await getDb();
+      const update = { ...body }; delete update._id; delete update.id;
+      update.updatedAt = new Date().toISOString();
+      const r = await db.collection('orders').updateOne({ id }, { $set: update });
+      if (!r.matchedCount) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      return NextResponse.json({ ok: true });
+    }    return NextResponse.json({ error: 'Not found', path }, { status: 404 });
   } catch (err) {
     console.error('API error:', err);
     return NextResponse.json({ error: 'Server error', detail: String(err?.message || err) }, { status: 500 });

@@ -2,6 +2,8 @@ import './globals.css';
 import { Toaster } from 'sonner';
 import { Providers } from '@/components/providers';
 import { WhatsAppFab } from '@/components/whatsapp-fab';
+import { CartProvider } from '@/hooks/use-cart';
+import { CartDrawer } from '@/components/cart-drawer';
 
 const SITE_URL = 'https://www.dustofficial.com';
 

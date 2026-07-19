@@ -2,12 +2,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, Package, Mail, Send, LogOut, Leaf, Menu, X, ExternalLink, Wand2, FileText } from 'lucide-react';
+import { LayoutDashboard, Package, Mail, Send, LogOut, Leaf, Menu, X, ExternalLink, Wand2, FileText, ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 
 const NAV = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard },
+  { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
   { href: '/admin/products', label: 'Products', icon: Package },
   { href: '/admin/homepage', label: 'Homepage Builder', icon: Wand2 },
   { href: '/admin/pages', label: 'Pages', icon: FileText },

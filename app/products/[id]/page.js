@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ArrowLeft, ArrowRight, Leaf, ShoppingCart, Minus, Plus, Check, Package, Droplet, MessageCircle, Star } from 'lucide-react';
+import { useCart } from '@/hooks/use-cart';
 
 const FAQS = [
   { q: 'How long does the powder stay fresh?', a: 'Each DUST™ sachet stays fresh for 18 months from manufacturing date when stored in a cool, dry place. No refrigeration needed.' },
@@ -21,6 +22,7 @@ const FAQS = [
 
 export default function ProductPage({ params }) {
   const { id } = use(params);
+  const { add } = useCart();
   const [product, setProduct] = useState(null);
   const [qty, setQty] = useState(1);
   const [related, setRelated] = useState([]);
@@ -137,7 +139,7 @@ export default function ProductPage({ params }) {
               <div className="w-10 text-center font-semibold">{qty}</div>
               <button onClick={() => setQty(qty+1)} className="w-11 h-11 grid place-items-center hover:bg-emerald-50 dark:hover:bg-emerald-900 rounded-r-full"><Plus className="w-4 h-4"/></button>
             </div>
-            <Button onClick={() => toast.success(`${qty} × ${product.name}${hasVariants ? ` (${active.size})` : ''} added to cart`)} disabled={!inStock} className="bg-emerald-600 hover:bg-emerald-700 h-11 px-6 gap-2 flex-1 min-w-[180px]"><ShoppingCart className="w-4 h-4"/> Add to Cart</Button>
+            <Button onClick={() => { add(product, hasVariants ? (product.variants[selectedVariant].id || product.variants[selectedVariant].sku || String(selectedVariant)) : null, qty); toast.success(`${qty} × ${product.name}${hasVariants ? ` (${active.size})` : ''} added to cart`); }} disabled={!inStock} className="bg-emerald-600 hover:bg-emerald-700 h-11 px-6 gap-2 flex-1 min-w-[180px]"><ShoppingCart className="w-4 h-4"/> Add to Cart</Button>
             <a href={wa} target="_blank" rel="noopener noreferrer"><Button variant="outline" className="h-11 gap-2 border-emerald-300"><MessageCircle className="w-4 h-4 text-emerald-600"/> WhatsApp</Button></a>
           </div>
 

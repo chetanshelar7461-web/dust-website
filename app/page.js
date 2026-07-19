@@ -12,6 +12,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { InstagramFeed } from '@/components/instagram-feed';
 import { useLang } from '@/components/providers';
+import { CartButton } from '@/components/cart-drawer';
 import {
   Leaf, Sparkles, Package, Plane, ShieldCheck, MapPin, ArrowRight, Check, X,
   Play, Instagram, Twitter, Facebook, Youtube, Mail, Phone, Send, Star,
@@ -87,6 +88,7 @@ function Nav() {
         <div className="hidden md:flex items-center gap-2">
           <LanguageSwitcher/>
           <ThemeToggle/>
+          <CartButton/>
           <Link href="/products"><Button variant="ghost" className="gap-2"><ShoppingBag className="w-4 h-4"/> Shop</Button></Link>
           <a href="#distributor"><Button className="bg-emerald-600 hover:bg-emerald-700 gap-2">Become Distributor <ArrowRight className="w-4 h-4"/></Button></a>
         </div>
