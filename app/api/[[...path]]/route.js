@@ -4,6 +4,7 @@ import { getDb } from '@/lib/mongo';
 import { signToken, sessionCookie, clearCookie, getSessionFromRequest } from '@/lib/auth';
 import { ensureProductsSeeded, SEED_PRODUCTS } from '@/lib/products-seed';
 import { normalizeProduct } from '@/lib/product-helpers';
+import { getHomepageContent, saveHomepageContent, DEFAULT_HOMEPAGE } from '@/lib/site-content';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -116,6 +117,17 @@ async function handler(request, ctx) {
       const doc = { id: uuidv4(), ...body, createdAt: new Date().toISOString() };
       await db.collection('contacts').insertOne(doc);
       return NextResponse.json({ ok: true, id: doc.id });
+    }
+
+    // Public homepage content
+    if (path === 'site-content' && method === 'GET') {
+      try {
+        const db = await getDb();
+        const content = await getHomepageContent(db);
+        return NextResponse.json({ content });
+      } catch {
+        return NextResponse.json({ content: DEFAULT_HOMEPAGE });
+      }
     }
 
     // ============ AUTH ============
@@ -260,6 +272,83 @@ async function handler(request, ctx) {
       const db = await getDb();
       const list = await db.collection('contacts').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(500).toArray();
       return NextResponse.json({ items: list });
+    }
+
+    // Homepage content editor
+    if (path === 'admin/site-content' && method === 'GET') {
+      const db = await getDb();
+      const content = await getHomepageContent(db);
+      return NextResponse.json({ content });
+    }
+    if (path === 'admin/site-content' && method === 'PUT') {
+      const body = await request.json();
+      const db = await getDb();
+      await saveHomepageContent(db, body);
+      const content = await getHomepageContent(db);
+      return NextResponse.json({ ok: true, content });
+    }
+    if (path === 'admin/site-content/reset' && method === 'POST') {
+      const db = await getDb();
+      await db.collection('site_content').deleteOne({ key: 'homepage' });
+      return NextResponse.json({ ok: true, content: DEFAULT_HOMEPAGE });
+    }
+
+    // ==== Public Pages ====
+    if (path === 'pages' && method === 'GET') {
+      try {
+        const db = await getDb();
+        const { ensurePagesSeeded } = await import('@/lib/pages-seed');
+        await ensurePagesSeeded(db);
+        const list = await db.collection('site_pages').find({}, { projection: { _id: 0 } }).sort({ order: 1 }).toArray();
+        return NextResponse.json({ pages: list });
+      } catch { return NextResponse.json({ pages: [] }); }
+    }
+    if (path.startsWith('pages/') && method === 'GET') {
+      const slug = path.split('/')[1];
+      try {
+        const db = await getDb();
+        const { ensurePagesSeeded } = await import('@/lib/pages-seed');
+        await ensurePagesSeeded(db);
+        const page = await db.collection('site_pages').findOne({ slug }, { projection: { _id: 0 } });
+        if (!page) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        return NextResponse.json({ page });
+      } catch { return NextResponse.json({ error: 'Not found' }, { status: 404 }); }
+    }
+
+    // Admin Pages CRUD
+    if (path === 'admin/pages' && method === 'GET') {
+      const db = await getDb();
+      const { ensurePagesSeeded } = await import('@/lib/pages-seed');
+      await ensurePagesSeeded(db);
+      const list = await db.collection('site_pages').find({}, { projection: { _id: 0 } }).sort({ order: 1 }).toArray();
+      return NextResponse.json({ pages: list });
+    }
+    if (path === 'admin/pages' && method === 'POST') {
+      const body = await request.json();
+      if (!body.slug || !body.title) return NextResponse.json({ error: 'slug & title required' }, { status: 400 });
+      const db = await getDb();
+      const exists = await db.collection('site_pages').findOne({ slug: body.slug });
+      if (exists) return NextResponse.json({ error: 'Slug already exists' }, { status: 400 });
+      const doc = { slug: body.slug, title: body.title, tagline: body.tagline || '', body: body.body || '', seo: body.seo || { title: '', description: '' }, order: Number(body.order) || 999, createdAt: new Date().toISOString() };
+      await db.collection('site_pages').insertOne(doc);
+      return NextResponse.json({ ok: true, page: doc });
+    }
+    if (path.startsWith('admin/pages/') && method === 'PUT') {
+      const slug = path.split('/')[2];
+      const body = await request.json();
+      const db = await getDb();
+      const update = { ...body }; delete update._id;
+      if (update.order !== undefined) update.order = Number(update.order);
+      update.updatedAt = new Date().toISOString();
+      const r = await db.collection('site_pages').updateOne({ slug }, { $set: update });
+      if (!r.matchedCount) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      return NextResponse.json({ ok: true });
+    }
+    if (path.startsWith('admin/pages/') && method === 'DELETE') {
+      const slug = path.split('/')[2];
+      const db = await getDb();
+      await db.collection('site_pages').deleteOne({ slug });
+      return NextResponse.json({ ok: true });
     }
 
     return NextResponse.json({ error: 'Not found', path }, { status: 404 });
